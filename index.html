@@ -16,19 +16,18 @@
 <body>
 <main>
   <header>
-    <p id="date"></p>
-    <h1 id="status"></h1>
+    <div class="top">
+      <div><p id="date"></p><h1 id="status"></h1></div>
+      <button id="add" aria-label="Agregar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
     <div class="sky" aria-hidden="true"><div id="sun"></div><div class="ground"></div></div>
-    <div class="bar"><p id="streak"></p><button id="sort" aria-pressed="false" hidden>Ordenar</button></div>
+    <div class="bar"><p id="streak"></p><button id="edit" aria-pressed="false" hidden>Editar</button></div>
   </header>
   <ul id="list"></ul>
-  <p id="empty" hidden>No hay tareas para hoy. Toca «Agregar tarea» para crear una.</p>
+  <p id="empty" hidden>No hay tareas para hoy. Toca + para crear una.</p>
   <section id="otherBox" hidden><h2>Otros días</h2><ul id="other"></ul></section>
+  <button id="notify" class="quiet" hidden>Configurar avisos</button>
 </main>
-<nav>
-  <button id="notify" class="quiet">Avisos</button>
-  <button id="add" class="main">Agregar tarea</button>
-</nav>
 
 <dialog id="editor" aria-labelledby="edTitle">
   <form id="form" novalidate>

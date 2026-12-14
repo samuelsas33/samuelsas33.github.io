@@ -21,7 +21,7 @@ if (!state.manualOrder) {
   state.tasks.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   state.manualOrder = true;
 }
-let editing = null, days = [], sorting = false;
+let editing = null, days = [], editMode = false;
 
 const tasksFor = d => state.tasks.filter(t => t.days.includes(d.getDay()));
 const doneOn = d => state.done[dayKey(d)] || [];
@@ -97,32 +97,45 @@ function dragHandle(li, t) {
   return h;
 }
 
-function row(t, done, canCheck, canMove) {
+const ICONS = {
+  check: '<path d="M5 13l5 5L19 7"/>',
+  edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>'
+};
+
+function toggle(t) {
+  const k = dayKey(new Date()), cur = state.done[k] || [];
+  state.done[k] = cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id];
+  save();
+}
+
+// Fuera del modo Editar, tocar cualquier parte de la fila solo completa la tarea.
+function row(t, done, today, canMove) {
   const li = document.createElement('li');
-  li.className = 'task' + (done ? ' done' : '');
+  li.className = 'task' + (done ? ' done' : '') + (editMode ? ' editing' : '');
   li.dataset.id = t.id;
-  if (canCheck) {
-    const c = document.createElement('button');
-    c.className = 'check';
-    c.setAttribute('role', 'checkbox');
-    c.setAttribute('aria-checked', done);
-    c.setAttribute('aria-label', t.name);
-    c.innerHTML = '<span><svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg></span>';
-    c.onclick = () => {
-      const k = dayKey(new Date()), cur = state.done[k] || [];
-      state.done[k] = cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id];
-      save();
-    };
-    li.append(c);
-  }
-  const o = document.createElement('button');
+  const active = editMode || today;
+  const o = document.createElement(active ? 'button' : 'div');
   o.className = 'open';
-  o.setAttribute('aria-label', 'Editar ' + t.name);
+  if (active) {
+    const i = document.createElement('i');
+    i.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[editMode ? 'edit' : 'check']}</svg>`;
+    o.append(i);
+  }
+  if (editMode) {
+    o.setAttribute('aria-label', 'Editar ' + t.name);
+    o.onclick = () => openEditor(t);
+  } else if (today) {
+    o.setAttribute('role', 'checkbox');
+    o.setAttribute('aria-checked', done);
+    o.onclick = () => {
+      toggle(t);
+      $('list').querySelector(`[data-id="${t.id}"] .open`)?.focus({ preventScroll: true });
+    };
+  }
   const b = document.createElement('b'), s = document.createElement('span');
   b.textContent = t.name;
-  s.textContent = canCheck ? t.time : ORDER.filter(d => t.days.includes(d)).map(d => DAY_LETTERS[d]).join(' ');
+  s.textContent = today ? t.time : ORDER.filter(d => t.days.includes(d)).map(d => DAY_LETTERS[d]).join(' ');
   o.append(b, s);
-  o.onclick = () => openEditor(t);
   li.append(o);
   if (canMove) li.append(dragHandle(li, t));
   return li;
@@ -134,15 +147,16 @@ function render() {
   $('date').textContent = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
   $('status').textContent = !list.length ? 'Hoy no hay tareas' : !left ? 'Todo listo por hoy'
     : left === 1 ? 'Te queda 1 tarea' : `Te quedan ${left} tareas`;
-  if (list.length < 2) sorting = false;
-  $('sort').hidden = list.length < 2;
-  $('sort').textContent = sorting ? 'Listo' : 'Ordenar';
-  $('sort').setAttribute('aria-pressed', sorting);
+  if (!state.tasks.length) editMode = false;
+  $('edit').hidden = !state.tasks.length;
+  $('notify').hidden = !editMode;
+  $('edit').textContent = editMode ? 'Listo' : 'Editar';
+  $('edit').setAttribute('aria-pressed', editMode);
   const p = list.length ? n / list.length : 0;
   $('sun').style.transform = `translateY(${-18 - p * 74}px)`;
   const r = streak();
   $('streak').textContent = r ? `Racha: ${r} ${r === 1 ? 'día completo' : 'días completos'}` : 'Completa todo hoy para empezar una racha.';
-  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true, sorting)));
+  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true, editMode && list.length > 1)));
   $('empty').hidden = list.length > 0;
   const rest = state.tasks.filter(t => !list.includes(t));
   $('otherBox').hidden = !rest.length;
@@ -176,8 +190,8 @@ function openEditor(t) {
   $('editor').showModal();
 }
 
-// Las tareas solo se pueden mover en este modo, para no arrastrarlas al deslizar la pantalla.
-$('sort').onclick = () => { sorting = !sorting; render(); };
+// Editar y mover solo se puede en este modo, para no hacerlo sin querer al completar o deslizar.
+$('edit').onclick = () => { editMode = !editMode; render(); };
 $('add').onclick = () => openEditor();
 $('form').onsubmit = e => {
   e.preventDefault();
@@ -234,7 +248,8 @@ $('ics').onclick = async () => {
   $('icsMsg').textContent = 'Archivo creado. Ábrelo y toca «Añadir todo».';
 };
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) sorting = false; render(); });
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS: activa :active al tocar
+document.addEventListener('visibilitychange', () => { if (document.hidden) editMode = false; render(); });
 let shown = dayKey(new Date());
 setInterval(() => { const k = dayKey(new Date()); if (k !== shown) { shown = k; render(); } }, 30000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
