@@ -21,7 +21,7 @@ if (!state.manualOrder) {
   state.tasks.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   state.manualOrder = true;
 }
-let editing = null, days = [];
+let editing = null, days = [], sorting = false;
 
 const tasksFor = d => state.tasks.filter(t => t.days.includes(d.getDay()));
 const doneOn = d => state.done[dayKey(d)] || [];
@@ -134,11 +134,15 @@ function render() {
   $('date').textContent = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
   $('status').textContent = !list.length ? 'Hoy no hay tareas' : !left ? 'Todo listo por hoy'
     : left === 1 ? 'Te queda 1 tarea' : `Te quedan ${left} tareas`;
+  if (list.length < 2) sorting = false;
+  $('sort').hidden = list.length < 2;
+  $('sort').textContent = sorting ? 'Listo' : 'Ordenar';
+  $('sort').setAttribute('aria-pressed', sorting);
   const p = list.length ? n / list.length : 0;
   $('sun').style.transform = `translateY(${-18 - p * 74}px)`;
   const r = streak();
   $('streak').textContent = r ? `Racha: ${r} ${r === 1 ? 'día completo' : 'días completos'}` : 'Completa todo hoy para empezar una racha.';
-  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true, list.length > 1)));
+  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true, sorting)));
   $('empty').hidden = list.length > 0;
   const rest = state.tasks.filter(t => !list.includes(t));
   $('otherBox').hidden = !rest.length;
@@ -172,6 +176,8 @@ function openEditor(t) {
   $('editor').showModal();
 }
 
+// Las tareas solo se pueden mover en este modo, para no arrastrarlas al deslizar la pantalla.
+$('sort').onclick = () => { sorting = !sorting; render(); };
 $('add').onclick = () => openEditor();
 $('form').onsubmit = e => {
   e.preventDefault();
@@ -228,7 +234,7 @@ $('ics').onclick = async () => {
   $('icsMsg').textContent = 'Archivo creado. Ábrelo y toca «Añadir todo».';
 };
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) sorting = false; render(); });
 let shown = dayKey(new Date());
 setInterval(() => { const k = dayKey(new Date()); if (k !== shown) { shown = k; render(); } }, 30000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

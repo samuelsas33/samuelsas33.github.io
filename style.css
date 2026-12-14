@@ -10,7 +10,10 @@ h2{font-size:22px}h3{font-size:17px;margin-top:22px}
 .sky{position:relative;height:104px;margin-top:8px;overflow:hidden}
 #sun{position:absolute;left:50%;top:100%;width:76px;height:76px;margin-left:-38px;border-radius:50%;background:var(--sun);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .ground{position:absolute;inset:auto 0 0;height:4px;border-radius:2px;background:var(--ground)}
-#streak{color:var(--soft);margin:10px 0 18px;min-height:24px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:6px 0 10px}
+#streak{color:var(--soft)}
+#sort{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+#sort[aria-pressed=true]{background:var(--sun);color:#14233b}
 ul{list-style:none;padding:0;display:grid;gap:10px}
 li.task{display:flex;align-items:center;background:var(--card);border-radius:18px;min-height:68px}
 .check{flex:none;width:64px;height:68px;border:0;background:none;display:grid;place-items:center;cursor:pointer}
