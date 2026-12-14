@@ -20,6 +20,9 @@ li.task{display:flex;align-items:center;background:var(--card);border-radius:18p
 .open{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:12px 18px 12px 0;min-height:68px;cursor:pointer}
 .open b{font-weight:600;overflow-wrap:anywhere}.open span{color:var(--soft);font-variant-numeric:tabular-nums;flex:none}
 .done .open b{color:var(--soft);text-decoration:line-through}
+.handle{flex:none;width:52px;height:68px;border:0;background:none;display:grid;place-items:center;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.handle svg{width:22px;stroke:var(--soft);stroke-width:2;stroke-linecap:round;fill:none;pointer-events:none}
+.dragging{position:relative;z-index:1;box-shadow:0 8px 24px #0005}
 #other .open{padding-left:18px}#otherBox h2{font-size:17px;margin:28px 0 10px}
 #empty{color:var(--soft)}
 nav{position:fixed;inset:auto 0 0;display:flex;gap:10px;max-width:520px;margin:auto;padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg)}

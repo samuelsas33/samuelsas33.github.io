@@ -16,10 +16,14 @@ function load() {
   return { tasks: [{ id: newId(), name: 'Tender la cama', time: '06:02', days: [0,1,2,3,4,5,6] }], done: {}, complete: {} };
 }
 const state = load();
+// Antes la lista iba por hora: se conserva ese orden una vez y desde ahí manda el usuario.
+if (!state.manualOrder) {
+  state.tasks.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  state.manualOrder = true;
+}
 let editing = null, days = [];
 
-const tasksFor = d => state.tasks.filter(t => t.days.includes(d.getDay()))
-  .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+const tasksFor = d => state.tasks.filter(t => t.days.includes(d.getDay()));
 const doneOn = d => state.done[dayKey(d)] || [];
 
 function save() {
@@ -41,9 +45,62 @@ function streak() {
   return n;
 }
 
-function row(t, done, canCheck) {
+// Coloca las tareas visibles en el orden dado sin mover las de otros días.
+function setOrder(ids) {
+  const byId = new Map(state.tasks.map(t => [t.id, t]));
+  const next = ids.filter(id => byId.has(id)).map(id => byId.get(id));
+  const moving = new Set(next);
+  state.tasks = state.tasks.map(t => moving.has(t) ? next.shift() : t);
+  save();
+}
+const shownIds = () => [...$('list').children].map(li => li.dataset.id);
+
+function dragHandle(li, t) {
+  const h = document.createElement('button');
+  h.className = 'handle';
+  h.setAttribute('aria-label', `Mover ${t.name}. Arrastra o usa las flechas`);
+  h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+  let startY = null;
+  const pageY = e => e.clientY + scrollY;
+  h.onpointerdown = e => {
+    if (e.button) return;
+    startY = pageY(e);
+    h.setPointerCapture(e.pointerId);
+    li.classList.add('dragging');
+  };
+  h.onpointermove = e => {
+    if (startY === null) return;
+    if (e.clientY < 70) scrollBy(0, -10);
+    else if (e.clientY > innerHeight - 130) scrollBy(0, 10);
+    const ul = li.parentNode;
+    let dy = pageY(e) - startY;
+    for (let n; (n = li.nextElementSibling) && dy > (n.offsetHeight + 10) / 2;) {
+      const before = li.offsetTop; ul.insertBefore(n, li); startY += li.offsetTop - before; dy = pageY(e) - startY;
+    }
+    for (let p; (p = li.previousElementSibling) && -dy > (p.offsetHeight + 10) / 2;) {
+      const before = li.offsetTop; ul.insertBefore(p, li.nextElementSibling); startY += li.offsetTop - before; dy = pageY(e) - startY;
+    }
+    li.style.transform = `translateY(${dy}px)`;
+  };
+  h.onpointerup = () => { if (startY !== null) { startY = null; setOrder(shownIds()); } };
+  h.onpointercancel = () => { startY = null; render(); };
+  h.onkeydown = e => {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const ids = shownIds(), i = ids.indexOf(t.id), j = i + step;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setOrder(ids);
+    $('list').children[j].querySelector('.handle').focus();
+  };
+  return h;
+}
+
+function row(t, done, canCheck, canMove) {
   const li = document.createElement('li');
   li.className = 'task' + (done ? ' done' : '');
+  li.dataset.id = t.id;
   if (canCheck) {
     const c = document.createElement('button');
     c.className = 'check';
@@ -67,6 +124,7 @@ function row(t, done, canCheck) {
   o.append(b, s);
   o.onclick = () => openEditor(t);
   li.append(o);
+  if (canMove) li.append(dragHandle(li, t));
   return li;
 }
 
@@ -80,7 +138,7 @@ function render() {
   $('sun').style.transform = `translateY(${-18 - p * 74}px)`;
   const r = streak();
   $('streak').textContent = r ? `Racha: ${r} ${r === 1 ? 'día completo' : 'días completos'}` : 'Completa todo hoy para empezar una racha.';
-  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true)));
+  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true, list.length > 1)));
   $('empty').hidden = list.length > 0;
   const rest = state.tasks.filter(t => !list.includes(t));
   $('otherBox').hidden = !rest.length;
