@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi rutina</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi rutina">
+<meta name="theme-color" content="#e6eef7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1a2b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <p id="date"></p>
+    <h1 id="status"></h1>
+    <div class="sky" aria-hidden="true"><div id="sun"></div><div class="ground"></div></div>
+    <p id="streak"></p>
+  </header>
+  <ul id="list"></ul>
+  <p id="empty" hidden>No hay tareas para hoy. Toca «Agregar tarea» para crear una.</p>
+  <section id="otherBox" hidden><h2>Otros días</h2><ul id="other"></ul></section>
+</main>
+<nav>
+  <button id="notify" class="quiet">Avisos</button>
+  <button id="add" class="main">Agregar tarea</button>
+</nav>
+
+<dialog id="editor" aria-labelledby="edTitle">
+  <form id="form" novalidate>
+    <h2 id="edTitle"></h2>
+    <label for="name">Tarea</label>
+    <input id="name" maxlength="60" autocomplete="off" placeholder="Tender la cama">
+    <p id="error" role="alert"></p>
+    <label for="time">Hora del aviso (opcional)</label>
+    <input id="time" type="time">
+    <fieldset><legend>Días</legend><div id="days"></div></fieldset>
+    <button class="main" type="submit">Guardar</button>
+    <button class="quiet" type="button" data-close>Cancelar</button>
+    <button class="danger" type="button" id="del">Eliminar tarea</button>
+  </form>
+</dialog>
+
+<dialog id="help" aria-labelledby="hTitle">
+  <h2 id="hTitle">Avisos en tu iPhone</h2>
+  <p>Los avisos los da el propio iPhone, así que suenan aunque esta app esté cerrada.</p>
+  <h3>A la hora de cada tarea</h3>
+  <p>Pasa tus tareas con hora al Calendario. Te avisará cada día que toque.</p>
+  <button class="main" id="ics">Pasar al Calendario</button>
+  <p id="icsMsg" role="status"></p>
+  <p class="note">Si luego cambias una hora, borra el evento anterior en Calendario y vuelve a pasarlas.</p>
+  <h3>Al apagar la alarma</h3>
+  <ol>
+    <li>Abre la app Atajos y entra en Automatización.</li>
+    <li>Toca + y elige Alarma.</li>
+    <li>Marca «Se detiene», elige tu alarma y marca «Ejecutar inmediatamente».</li>
+    <li>Crea una automatización vacía y añade la acción «Mostrar notificación».</li>
+    <li>Escribe «Tiende la cama» y guarda.</li>
+  </ol>
+  <button class="quiet" type="button" data-close>Cerrar</button>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

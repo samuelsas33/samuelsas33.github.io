@@ -1,0 +1,41 @@
+:root{color-scheme:light dark;--bg:#e6eef7;--card:#fff;--ink:#14233b;--soft:#52647d;--line:#c9d6e5;--sun:#ff7a2f;--btn:#14233b;--btnInk:#fff;--ground:#b9cbe0;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a2b;--card:#1a2940;--ink:#edf3fb;--soft:#a3b4ca;--line:#30425d;--btn:#edf3fb;--btnInk:#14233b;--ground:#26395a;--bad:#ff9a91}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 110px)}
+#date{color:var(--soft)}#date::first-letter{text-transform:uppercase}
+h1{font-size:32px;line-height:1.15;margin-top:2px;text-wrap:balance}
+h2{font-size:22px}h3{font-size:17px;margin-top:22px}
+.sky{position:relative;height:104px;margin-top:8px;overflow:hidden}
+#sun{position:absolute;left:50%;top:100%;width:76px;height:76px;margin-left:-38px;border-radius:50%;background:var(--sun);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.ground{position:absolute;inset:auto 0 0;height:4px;border-radius:2px;background:var(--ground)}
+#streak{color:var(--soft);margin:10px 0 18px;min-height:24px}
+ul{list-style:none;padding:0;display:grid;gap:10px}
+li.task{display:flex;align-items:center;background:var(--card);border-radius:18px;min-height:68px}
+.check{flex:none;width:64px;height:68px;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.check span{width:32px;height:32px;border-radius:50%;border:2.5px solid var(--soft);display:grid;place-items:center}
+.check svg{width:18px;opacity:0;stroke:#14233b;stroke-width:3.5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.done .check span{background:var(--sun);border-color:var(--sun)}.done .check svg{opacity:1}
+.open{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:12px 18px 12px 0;min-height:68px;cursor:pointer}
+.open b{font-weight:600;overflow-wrap:anywhere}.open span{color:var(--soft);font-variant-numeric:tabular-nums;flex:none}
+.done .open b{color:var(--soft);text-decoration:line-through}
+#other .open{padding-left:18px}#otherBox h2{font-size:17px;margin:28px 0 10px}
+#empty{color:var(--soft)}
+nav{position:fixed;inset:auto 0 0;display:flex;gap:10px;max-width:520px;margin:auto;padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg)}
+button.main,button.quiet,button.danger{font:inherit;font-weight:600;min-height:52px;border-radius:16px;border:0;padding:0 20px;cursor:pointer}
+.main{background:var(--btn);color:var(--btnInk)}.quiet{background:var(--card);color:var(--ink)}.danger{background:none;color:var(--bad)}
+nav .main{flex:1}
+dialog{border:0;color:var(--ink);background:var(--bg);width:100%;max-width:520px;margin:auto auto 0;border-radius:26px 26px 0 0;padding:24px 16px calc(env(safe-area-inset-bottom) + 18px);max-height:90dvh;overflow:auto}
+dialog::backdrop{background:#0009}
+dialog button.main,dialog button.quiet,dialog button.danger{width:100%;margin-top:10px}
+label,legend{display:block;font-weight:600;margin:16px 0 6px;padding:0}
+input{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;padding:0 14px;-webkit-appearance:none;appearance:none}
+fieldset{border:0;padding:0;margin:18px 0 12px}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+#days button{height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;padding:0;cursor:pointer}
+#days [aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#14233b}
+#error{color:var(--bad)}.note,#help>p{color:var(--soft);margin-top:8px}
+ol{padding-left:24px;margin:8px 0 12px}ol li{margin:6px 0}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#sun{transition:none}}

@@ -1,0 +1,177 @@
+const $ = id => document.getElementById(id);
+const KEY = 'mi-rutina-v1';
+const DAY_NAMES = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const DAY_LETTERS = ['D','L','M','X','J','V','S'];
+const ICS_DAYS = ['SU','MO','TU','WE','TH','FR','SA'];
+const ORDER = [1,2,3,4,5,6,0];
+const pad = n => String(n).padStart(2, '0');
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.tasks)) return s;
+  } catch {}
+  return { tasks: [{ id: newId(), name: 'Tender la cama', time: '06:02', days: [0,1,2,3,4,5,6] }], done: {}, complete: {} };
+}
+const state = load();
+let editing = null, days = [];
+
+const tasksFor = d => state.tasks.filter(t => t.days.includes(d.getDay()))
+  .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+const doneOn = d => state.done[dayKey(d)] || [];
+
+function save() {
+  const now = new Date(), list = tasksFor(now), done = doneOn(now);
+  if (list.length && list.every(t => done.includes(t.id))) state.complete[dayKey(now)] = true;
+  else delete state.complete[dayKey(now)];
+  localStorage.setItem(KEY, JSON.stringify(state));
+  render();
+}
+
+function streak() {
+  const d = new Date();
+  let n = 0;
+  if (!state.complete[dayKey(d)]) d.setDate(d.getDate() - 1);
+  for (let i = 0; i < 3650; i++, d.setDate(d.getDate() - 1)) {
+    if (state.complete[dayKey(d)]) n++;
+    else if (tasksFor(d).length) break;   // los días sin tareas no cortan la racha
+  }
+  return n;
+}
+
+function row(t, done, canCheck) {
+  const li = document.createElement('li');
+  li.className = 'task' + (done ? ' done' : '');
+  if (canCheck) {
+    const c = document.createElement('button');
+    c.className = 'check';
+    c.setAttribute('role', 'checkbox');
+    c.setAttribute('aria-checked', done);
+    c.setAttribute('aria-label', t.name);
+    c.innerHTML = '<span><svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg></span>';
+    c.onclick = () => {
+      const k = dayKey(new Date()), cur = state.done[k] || [];
+      state.done[k] = cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id];
+      save();
+    };
+    li.append(c);
+  }
+  const o = document.createElement('button');
+  o.className = 'open';
+  o.setAttribute('aria-label', 'Editar ' + t.name);
+  const b = document.createElement('b'), s = document.createElement('span');
+  b.textContent = t.name;
+  s.textContent = canCheck ? t.time : ORDER.filter(d => t.days.includes(d)).map(d => DAY_LETTERS[d]).join(' ');
+  o.append(b, s);
+  o.onclick = () => openEditor(t);
+  li.append(o);
+  return li;
+}
+
+function render() {
+  const now = new Date(), list = tasksFor(now), done = doneOn(now);
+  const n = list.filter(t => done.includes(t.id)).length, left = list.length - n;
+  $('date').textContent = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('status').textContent = !list.length ? 'Hoy no hay tareas' : !left ? 'Todo listo por hoy'
+    : left === 1 ? 'Te queda 1 tarea' : `Te quedan ${left} tareas`;
+  const p = list.length ? n / list.length : 0;
+  $('sun').style.transform = `translateY(${-18 - p * 74}px)`;
+  const r = streak();
+  $('streak').textContent = r ? `Racha: ${r} ${r === 1 ? 'día completo' : 'días completos'}` : 'Completa todo hoy para empezar una racha.';
+  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true)));
+  $('empty').hidden = list.length > 0;
+  const rest = state.tasks.filter(t => !list.includes(t));
+  $('otherBox').hidden = !rest.length;
+  $('other').replaceChildren(...rest.map(t => row(t, false, false)));
+}
+
+function drawDays() {
+  $('days').replaceChildren(...ORDER.map(d => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = DAY_LETTERS[d];
+    b.setAttribute('aria-label', DAY_NAMES[d]);
+    b.setAttribute('aria-pressed', days.includes(d));
+    b.onclick = () => {
+      days = days.includes(d) ? days.filter(x => x !== d) : [...days, d];
+      b.setAttribute('aria-pressed', days.includes(d));
+    };
+    return b;
+  }));
+}
+
+function openEditor(t) {
+  editing = t || null;
+  $('edTitle').textContent = t ? 'Editar tarea' : 'Nueva tarea';
+  $('name').value = t ? t.name : '';
+  $('time').value = t ? t.time : '';
+  days = t ? [...t.days] : [0,1,2,3,4,5,6];
+  $('error').textContent = '';
+  $('del').hidden = !t;
+  drawDays();
+  $('editor').showModal();
+}
+
+$('add').onclick = () => openEditor();
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) { $('error').textContent = 'Escribe el nombre de la tarea.'; $('name').focus(); return; }
+  if (!days.length) { $('error').textContent = 'Elige al menos un día.'; return; }
+  const data = { name, time: $('time').value, days: [...days] };
+  if (editing) Object.assign(editing, data);
+  else state.tasks.push({ id: newId(), ...data });
+  $('editor').close();
+  save();
+};
+$('del').onclick = () => {
+  if (!confirm(`¿Eliminar «${editing.name}»?`)) return;
+  state.tasks = state.tasks.filter(t => t !== editing);
+  $('editor').close();
+  save();
+};
+$('notify').onclick = () => { $('icsMsg').textContent = ''; $('help').showModal(); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// Calendario: un evento semanal por tarea, con alerta a la hora exacta (hora local del iPhone).
+function buildICS(tasks, now = new Date()) {
+  const esc = s => s.replace(/[\;,]/g, '\\$&');
+  const fold = l => Array.from(l).reduce((a, c, i) => a + (i && i % 35 === 0 ? '\r\n ' : '') + c, '');
+  const stamp = now.toISOString().replace(/[-:]|\.\d+/g, '');
+  const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mi rutina//ES', 'CALSCALE:GREGORIAN'];
+  for (const t of tasks) {
+    const d = new Date(now);
+    while (!t.days.includes(d.getDay())) d.setDate(d.getDate() + 1);
+    out.push('BEGIN:VEVENT', `UID:${t.id}@mi-rutina`, `DTSTAMP:${stamp}`,
+      `DTSTART:${dayKey(d).replace(/-/g, '')}T${t.time.replace(':', '')}00`, 'DURATION:PT5M',
+      `RRULE:FREQ=WEEKLY;BYDAY=${t.days.map(x => ICS_DAYS[x]).join(',')}`,
+      `SUMMARY:${esc(t.name)}`, 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(t.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+  }
+  out.push('END:VCALENDAR');
+  return out.map(fold).join('\r\n') + '\r\n';
+}
+
+$('ics').onclick = async () => {
+  const list = state.tasks.filter(t => t.time);
+  if (!list.length) { $('icsMsg').textContent = 'Primero ponle hora a alguna tarea.'; return; }
+  const file = new File([buildICS(list)], 'mi-rutina.ics', { type: 'text/calendar' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  $('icsMsg').textContent = 'Archivo creado. Ábrelo y toca «Añadir todo».';
+};
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+let shown = dayKey(new Date());
+setInterval(() => { const k = dayKey(new Date()); if (k !== shown) { shown = k; render(); } }, 30000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+save();
