@@ -21,12 +21,16 @@
       <button id="add" aria-label="Agregar tarea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div class="sky" aria-hidden="true"><div id="sun"></div><div class="ground"></div></div>
-    <div class="bar"><p id="streak"></p><button id="edit" aria-pressed="false" hidden>Editar</button></div>
+    <div class="bar"><p id="streak"></p><button id="edit" aria-pressed="false">Editar</button></div>
   </header>
+  <div id="calBar" hidden><p id="calText"></p><button id="calGo" class="main">Pasar al Calendario</button></div>
   <ul id="list"></ul>
   <p id="empty" hidden>No hay tareas para hoy. Toca + para crear una.</p>
   <section id="otherBox" hidden><h2>Otros días</h2><ul id="other"></ul></section>
-  <button id="notify" class="quiet" hidden>Configurar avisos</button>
+  <div id="tools" hidden>
+    <button id="addSection" class="quiet">Agregar sección</button>
+    <button id="notify" class="quiet">Configurar avisos</button>
+  </div>
 </main>
 
 <dialog id="editor" aria-labelledby="edTitle">
@@ -35,7 +39,9 @@
     <label for="name">Tarea</label>
     <input id="name" maxlength="60" autocomplete="off" placeholder="Tender la cama">
     <p id="error" role="alert"></p>
-    <label for="time">Hora del aviso (opcional)</label>
+    <label for="section">Sección</label>
+    <select id="section"></select>
+    <label for="time">Aviso propio (opcional)</label>
     <input id="time" type="time">
     <fieldset><legend>Días</legend><div id="days"></div></fieldset>
     <button class="main" type="submit">Guardar</button>
@@ -44,21 +50,39 @@
   </form>
 </dialog>
 
+<dialog id="secEditor" aria-labelledby="secTitle">
+  <form id="secForm" novalidate>
+    <h2 id="secTitle"></h2>
+    <label for="secName">Nombre</label>
+    <input id="secName" maxlength="40" autocomplete="off" placeholder="Rutina de la mañana">
+    <p id="secError" role="alert"></p>
+    <label for="secTime">Hora del recordatorio (opcional)</label>
+    <input id="secTime" type="time">
+    <fieldset id="secTasksBox"><legend>Tareas de esta sección</legend><div id="secTasks"></div></fieldset>
+    <button class="main" type="submit">Guardar</button>
+    <button class="quiet" type="button" data-close>Cancelar</button>
+    <div class="pair" id="secMove"><button class="quiet" type="button" id="secUp">Subir</button><button class="quiet" type="button" id="secDown">Bajar</button></div>
+    <button class="danger" type="button" id="secDel">Eliminar sección</button>
+  </form>
+</dialog>
+
 <dialog id="help" aria-labelledby="hTitle">
   <h2 id="hTitle">Avisos en tu iPhone</h2>
   <p>Los avisos los da el propio iPhone, así que suenan aunque esta app esté cerrada.</p>
-  <h3>A la hora de cada tarea</h3>
-  <p>Pasa tus tareas con hora al Calendario. Te avisará cada día que toque.</p>
+  <h3>A una hora fija</h3>
+  <p>Pasa al Calendario las secciones y tareas que tengan hora. Te avisará cada día que toque.</p>
   <button class="main" id="ics">Pasar al Calendario</button>
   <p id="icsMsg" role="status"></p>
-  <p class="note">Si luego cambias una hora, borra el evento anterior en Calendario y vuelve a pasarlas.</p>
-  <h3>Al apagar la alarma</h3>
+  <p class="note">Si cambias o quitas una hora, borra el evento anterior en Calendario.</p>
+  <h3>Con la app Atajos</h3>
+  <p>Sirve para avisarte al apagar la alarma, o a una hora si no quieres usar el Calendario.</p>
   <ol>
     <li>Abre la app Atajos y entra en Automatización.</li>
-    <li>Toca + y elige Alarma.</li>
-    <li>Marca «Se detiene», elige tu alarma y marca «Ejecutar inmediatamente».</li>
+    <li>Toca + y elige Alarma u Hora del día.</li>
+    <li>Con Alarma, marca «Se detiene» y elige la tuya. Con Hora del día, pon la hora y «Cada día».</li>
+    <li>Marca «Ejecutar inmediatamente».</li>
     <li>Crea una automatización vacía y añade la acción «Mostrar notificación».</li>
-    <li>Escribe «Tiende la cama» y guarda.</li>
+    <li>Escribe el aviso, por ejemplo «Tiende la cama», y guarda.</li>
   </ol>
   <button class="quiet" type="button" data-close>Cerrar</button>
 </dialog>

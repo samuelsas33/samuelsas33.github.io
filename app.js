@@ -21,6 +21,18 @@ if (!state.manualOrder) {
   state.tasks.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
   state.manualOrder = true;
 }
+// Secciones: la primera vez se crean las dos rutinas, sin tocar las tareas que ya había.
+if (!Array.isArray(state.sections)) {
+  const old = localStorage.getItem(KEY) !== null;
+  state.sections = [
+    { id: newId(), name: 'Rutina de la mañana', time: '' },
+    { id: newId(), name: 'Rutina de la noche', time: '' }
+  ];
+  state.exported = {};
+  if (old) for (const a of alarms()) state.exported[a.id] = signature(a);
+  else state.tasks[0].section = state.sections[0].id;
+}
+let editingSec = null, picked = new Set();
 let editing = null, days = [], editMode = false;
 
 const tasksFor = d => state.tasks.filter(t => t.days.includes(d.getDay()));
@@ -53,7 +65,18 @@ function setOrder(ids) {
   state.tasks = state.tasks.map(t => moving.has(t) ? next.shift() : t);
   save();
 }
-const shownIds = () => [...$('list').children].map(li => li.dataset.id);
+const shownIds = () => [...$('list').children].map(li => li.dataset.id).filter(Boolean);
+const sectionOf = t => state.sections.find(s => s.id === t.section) || null;
+
+// Cada tarea queda en la sección cuyo título tiene encima.
+function commitOrder() {
+  let sec = '';
+  for (const li of $('list').children) {
+    if (li.dataset.sec) sec = li.dataset.sec;
+    else state.tasks.find(t => t.id === li.dataset.id).section = sec;
+  }
+  setOrder(shownIds());
+}
 
 function dragHandle(li, t) {
   const h = document.createElement('button');
@@ -82,17 +105,17 @@ function dragHandle(li, t) {
     }
     li.style.transform = `translateY(${dy}px)`;
   };
-  h.onpointerup = () => { if (startY !== null) { startY = null; setOrder(shownIds()); } };
+  h.onpointerup = () => { if (startY !== null) { startY = null; commitOrder(); } };
   h.onpointercancel = () => { startY = null; render(); };
   h.onkeydown = e => {
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (!step) return;
     e.preventDefault();
-    const ids = shownIds(), i = ids.indexOf(t.id), j = i + step;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    setOrder(ids);
-    $('list').children[j].querySelector('.handle').focus();
+    const other = step < 0 ? li.previousElementSibling : li.nextElementSibling;
+    if (!other) return;
+    li.parentNode.insertBefore(li, step < 0 ? other : other.nextElementSibling);
+    commitOrder();
+    $('list').querySelector(`[data-id="${t.id}"] .handle`).focus();
   };
   return h;
 }
@@ -141,22 +164,63 @@ function row(t, done, today, canMove) {
   return li;
 }
 
+function header(sec, list, done) {
+  const li = document.createElement('li');
+  li.className = 'sec';
+  li.dataset.sec = sec.id;
+  const h = document.createElement('h2'), info = document.createElement('span');
+  info.textContent = [sec.time, list.length ? `${list.filter(t => done.includes(t.id)).length} de ${list.length}` : ''].filter(Boolean).join(', ');
+  if (editMode) {
+    const b = document.createElement('button');
+    b.className = 'secEdit';
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.edit}</svg>`;
+    b.append(sec.name);
+    b.setAttribute('aria-label', 'Editar sección ' + sec.name);
+    b.onclick = () => openSection(sec);
+    h.append(b);
+    info.textContent = sec.time || 'Sin recordatorio';
+  } else h.textContent = sec.name;
+  li.append(h, info);
+  return li;
+}
+
+function emptyRow(sec) {
+  const li = document.createElement('li'), b = document.createElement('button');
+  li.className = 'hint';
+  b.textContent = 'Agregar tareas a esta sección';
+  b.onclick = () => state.tasks.length ? openSection(sec) : openEditor(null, sec.id);
+  li.append(b);
+  return li;
+}
+
+function renderList(list, done) {
+  const rows = ts => ts.map(t => row(t, done.includes(t.id), true, editMode));
+  const out = rows(list.filter(t => !sectionOf(t)));
+  for (const sec of state.sections) {
+    const mine = list.filter(t => t.section === sec.id);
+    const unused = !state.tasks.some(t => t.section === sec.id);
+    if (!mine.length && !unused && !editMode) continue;   // hoy no le toca ninguna tarea
+    out.push(header(sec, mine, done), ...rows(mine));
+    if (unused && !editMode) out.push(emptyRow(sec));
+  }
+  $('list').replaceChildren(...out);
+}
+
 function render() {
   const now = new Date(), list = tasksFor(now), done = doneOn(now);
   const n = list.filter(t => done.includes(t.id)).length, left = list.length - n;
   $('date').textContent = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
   $('status').textContent = !list.length ? 'Hoy no hay tareas' : !left ? 'Todo listo por hoy'
     : left === 1 ? 'Te queda 1 tarea' : `Te quedan ${left} tareas`;
-  if (!state.tasks.length) editMode = false;
-  $('edit').hidden = !state.tasks.length;
-  $('notify').hidden = !editMode;
+  $('tools').hidden = !editMode;
   $('edit').textContent = editMode ? 'Listo' : 'Editar';
   $('edit').setAttribute('aria-pressed', editMode);
   const p = list.length ? n / list.length : 0;
   $('sun').style.transform = `translateY(${-18 - p * 74}px)`;
   const r = streak();
   $('streak').textContent = r ? `Racha: ${r} ${r === 1 ? 'día completo' : 'días completos'}` : 'Completa todo hoy para empezar una racha.';
-  $('list').replaceChildren(...list.map(t => row(t, done.includes(t.id), true, editMode && list.length > 1)));
+  renderList(list, done);
+  renderCalendarBar();
   $('empty').hidden = list.length > 0;
   const rest = state.tasks.filter(t => !list.includes(t));
   $('otherBox').hidden = !rest.length;
@@ -178,11 +242,13 @@ function drawDays() {
   }));
 }
 
-function openEditor(t) {
+function openEditor(t, secId = '') {
   editing = t || null;
   $('edTitle').textContent = t ? 'Editar tarea' : 'Nueva tarea';
   $('name').value = t ? t.name : '';
   $('time').value = t ? t.time : '';
+  $('section').replaceChildren(new Option('Sin sección', ''), ...state.sections.map(s => new Option(s.name, s.id)));
+  $('section').value = t ? (sectionOf(t)?.id || '') : secId;
   days = t ? [...t.days] : [0,1,2,3,4,5,6];
   $('error').textContent = '';
   $('del').hidden = !t;
@@ -198,22 +264,100 @@ $('form').onsubmit = e => {
   const name = $('name').value.trim();
   if (!name) { $('error').textContent = 'Escribe el nombre de la tarea.'; $('name').focus(); return; }
   if (!days.length) { $('error').textContent = 'Elige al menos un día.'; return; }
-  const data = { name, time: $('time').value, days: [...days] };
+  const data = { name, time: $('time').value, section: $('section').value, days: [...days] };
   if (editing) Object.assign(editing, data);
   else state.tasks.push({ id: newId(), ...data });
   $('editor').close();
   save();
 };
 $('del').onclick = () => {
-  if (!confirm(`¿Eliminar «${editing.name}»?`)) return;
+  if (!confirm(`¿Eliminar «${editing.name}»?${calendarNote(editing.id)}`)) return;
   state.tasks = state.tasks.filter(t => t !== editing);
   $('editor').close();
+  save();
+};
+function openSection(sec) {
+  editingSec = sec || null;
+  $('secTitle').textContent = sec ? 'Editar sección' : 'Nueva sección';
+  $('secName').value = sec ? sec.name : '';
+  $('secTime').value = sec ? sec.time : '';
+  $('secError').textContent = '';
+  $('secDel').hidden = !sec;
+  const i = state.sections.indexOf(sec);
+  $('secMove').hidden = !sec || state.sections.length < 2;
+  $('secUp').disabled = i <= 0;
+  $('secDown').disabled = i === state.sections.length - 1;
+  picked = new Set(sec ? state.tasks.filter(t => t.section === sec.id).map(t => t.id) : []);
+  $('secTasksBox').hidden = !state.tasks.length;
+  $('secTasks').replaceChildren(...state.tasks.map(t => {
+    const b = document.createElement('button'), n = document.createElement('b'), o = document.createElement('span');
+    b.type = 'button';
+    n.textContent = t.name;
+    const from = sectionOf(t);
+    o.textContent = from && from !== sec ? from.name : '';
+    b.append(n, o);
+    b.setAttribute('aria-pressed', picked.has(t.id));
+    b.onclick = () => {
+      picked.has(t.id) ? picked.delete(t.id) : picked.add(t.id);
+      b.setAttribute('aria-pressed', picked.has(t.id));
+    };
+    return b;
+  }));
+  $('secEditor').showModal();
+}
+$('addSection').onclick = () => openSection();
+$('secForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('secName').value.trim();
+  if (!name) { $('secError').textContent = 'Escribe el nombre de la sección.'; $('secName').focus(); return; }
+  let sec = editingSec;
+  if (!sec) state.sections.push(sec = { id: newId() });
+  Object.assign(sec, { name, time: $('secTime').value });
+  for (const t of state.tasks) {
+    if (picked.has(t.id)) t.section = sec.id;
+    else if (t.section === sec.id) t.section = '';
+  }
+  $('secEditor').close();
+  save();
+};
+const moveSection = step => {
+  const a = state.sections, i = a.indexOf(editingSec);
+  [a[i], a[i + step]] = [a[i + step], a[i]];
+  $('secEditor').close();
+  save();
+};
+$('secUp').onclick = () => moveSection(-1);
+$('secDown').onclick = () => moveSection(1);
+$('secDel').onclick = () => {
+  if (!confirm(`¿Eliminar la sección «${editingSec.name}»? Sus tareas se conservan.${calendarNote('s-' + editingSec.id)}`)) return;
+  state.tasks.forEach(t => { if (t.section === editingSec.id) t.section = ''; });
+  state.sections = state.sections.filter(s => s !== editingSec);
+  $('secEditor').close();
   save();
 };
 $('notify').onclick = () => { $('icsMsg').textContent = ''; $('help').showModal(); };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-// Calendario: un evento semanal por tarea, con alerta a la hora exacta (hora local del iPhone).
+// Todo lo que debe sonar: secciones con hora (los días de sus tareas) y tareas con aviso propio.
+function alarms() {
+  const secs = state.sections.filter(s => s.time).map(s => ({
+    id: 's-' + s.id, name: s.name, time: s.time,
+    days: ORDER.filter(d => state.tasks.some(t => t.section === s.id && t.days.includes(d)))
+  })).filter(s => s.days.length);
+  return [...secs, ...state.tasks.filter(t => t.time)];
+}
+function signature(a) { return [a.name, a.time, [...a.days].sort().join('')].join('|'); }
+const pendingAlarms = () => alarms().filter(a => state.exported[a.id] !== signature(a));
+const calendarNote = id => state.exported[id] ? ' Si ya la pasaste al Calendario, borra allí su evento.' : '';
+
+function renderCalendarBar() {
+  const p = pendingAlarms();
+  $('calBar').hidden = !p.length;
+  $('calText').textContent = (p.length === 1 ? `Falta programar el aviso de «${p[0].name}».` : `Falta programar ${p.length} avisos.`)
+    + (p.some(a => state.exported[a.id]) ? ' Borra antes el evento anterior en Calendario.' : '');
+}
+
+// Calendario: un evento semanal por aviso, con alerta a la hora exacta (hora local del iPhone).
 function buildICS(tasks, now = new Date()) {
   const esc = s => s.replace(/[\;,]/g, '\\$&');
   const fold = l => Array.from(l).reduce((a, c, i) => a + (i && i % 35 === 0 ? '\r\n ' : '') + c, '');
@@ -232,20 +376,26 @@ function buildICS(tasks, now = new Date()) {
   return out.map(fold).join('\r\n') + '\r\n';
 }
 
-$('ics').onclick = async () => {
-  const list = state.tasks.filter(t => t.time);
-  if (!list.length) { $('icsMsg').textContent = 'Primero ponle hora a alguna tarea.'; return; }
+async function exportAlarms(list) {
   const file = new File([buildICS(list)], 'mi-rutina.ics', { type: 'text/calendar' });
+  const mark = () => { for (const a of list) state.exported[a.id] = signature(a); save(); };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file] }); mark(); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  $('icsMsg').textContent = 'Archivo creado. Ábrelo y toca «Añadir todo».';
+  mark();
+  return true;
+}
+$('calGo').onclick = () => exportAlarms(pendingAlarms());
+$('ics').onclick = async () => {
+  const pending = pendingAlarms(), list = pending.length ? pending : alarms();
+  if (!list.length) { $('icsMsg').textContent = 'Primero ponle hora a una sección que tenga tareas, o a una tarea.'; return; }
+  if (await exportAlarms(list)) $('icsMsg').textContent = 'En el archivo que se abre, toca «Añadir todo».';
 };
 
 document.addEventListener('touchstart', () => {}, { passive: true }); // iOS: activa :active al tocar
