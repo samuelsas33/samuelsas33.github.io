@@ -32,6 +32,7 @@ if (!Array.isArray(state.sections)) {
   if (old) for (const a of alarms()) state.exported[a.id] = signature(a);
   else state.tasks[0].section = state.sections[0].id;
 }
+if (!state.timers) state.timers = {};
 let editingSec = null, picked = new Set();
 let editing = null, days = [], editMode = false;
 
@@ -125,10 +126,63 @@ const ICONS = {
   edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>'
 };
 
+// Cronómetro por sección y día: empieza con «Empezar» o con la primera tarea marcada,
+// y se detiene al marcar la última.
+const timerOf = (sec, k = dayKey(new Date())) => (state.timers[k] || {})[sec.id];
+function startTimer(sec) {
+  const k = dayKey(new Date());
+  (state.timers[k] ||= {})[sec.id] = { start: Date.now() };
+}
+function fmt(ms) {
+  const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+}
+function words(ms) {
+  const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = s % 60;
+  const part = (n, one, many) => n ? `${n} ${n === 1 ? one : many}` : '';
+  return [part(h, 'hora', 'horas'), part(m, 'minuto', 'minutos'), h ? '' : part(r, 'segundo', 'segundos')]
+    .filter(Boolean).join(' y ') || '0 segundos';
+}
+// Duraciones de días anteriores ya terminadas, de la más reciente a la más antigua.
+function history(sec) {
+  const today = dayKey(new Date());
+  return Object.keys(state.timers).filter(k => k < today).sort().reverse()
+    .map(k => state.timers[k][sec.id]).filter(x => x && x.end).map(x => x.end - x.start);
+}
+function average(sec) {
+  const h = history(sec).slice(0, 7);
+  return h.length ? h.reduce((a, b) => a + b, 0) / h.length : 0;
+}
+
 function toggle(t) {
   const k = dayKey(new Date()), cur = state.done[k] || [];
   state.done[k] = cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id];
+  const sec = sectionOf(t);
+  let finished = null;
+  if (sec) {
+    if (!timerOf(sec)) startTimer(sec);
+    const tm = timerOf(sec), mine = tasksFor(new Date()).filter(x => x.section === sec.id);
+    if (mine.every(x => state.done[k].includes(x.id))) {
+      if (!tm.end) { tm.end = Date.now(); finished = sec; }
+    } else delete tm.end;
+  }
   save();
+  if (finished) showFinished(finished);
+}
+
+function showFinished(sec) {
+  const tm = timerOf(sec), took = tm.end - tm.start, avg = average(sec);
+  $('finTitle').textContent = `¡${sec.name} terminada!`;
+  $('finTime').textContent = fmt(took);
+  $('finText').textContent = `Duró ${words(took)}.`;
+  let cmp = '';
+  if (avg) {
+    const diff = took - avg;
+    cmp = Math.abs(diff) < 30000 ? 'Casi igual que tu promedio.'
+      : `${words(Math.abs(diff))} ${diff < 0 ? 'menos' : 'más'} que tu promedio de ${fmt(avg)}.`;
+  }
+  $('finCompare').textContent = cmp;
+  $('finished').showModal();
 }
 
 // Fuera del modo Editar, tocar cualquier parte de la fila solo completa la tarea.
@@ -179,8 +233,41 @@ function header(sec, list, done) {
     b.onclick = () => openSection(sec);
     h.append(b);
     info.textContent = sec.time || 'Sin recordatorio';
-  } else h.textContent = sec.name;
-  li.append(h, info);
+    li.append(h, info);
+    return li;
+  }
+  h.textContent = sec.name;
+  const tm = timerOf(sec), avg = average(sec);
+  if (avg) info.textContent += `${info.textContent ? ', ' : ''}prom. ${fmt(avg)}`;
+  const box = document.createElement('div');
+  box.className = 'secHead';
+  box.append(h, info);
+  li.append(box);
+  if (!list.length) return li;
+  if (tm && tm.end) {
+    const p = document.createElement('span');
+    p.className = 'pill done';
+    p.textContent = '✓ ' + fmt(tm.end - tm.start);
+    p.setAttribute('aria-label', 'Duró ' + words(tm.end - tm.start));
+    li.append(p);
+  } else {
+    const b = document.createElement('button');
+    b.className = 'pill' + (tm ? ' running' : '');
+    if (tm) {
+      b.dataset.start = tm.start;
+      b.textContent = fmt(Date.now() - tm.start);
+      b.setAttribute('aria-label', 'Cronómetro en marcha. Toca para reiniciarlo');
+      b.onclick = () => {
+        if (!confirm(`¿Reiniciar el cronómetro de «${sec.name}»?`)) return;
+        delete state.timers[dayKey(new Date())][sec.id];
+        save();
+      };
+    } else {
+      b.textContent = 'Empezar';
+      b.onclick = () => { startTimer(sec); save(); };
+    }
+    li.append(b);
+  }
   return li;
 }
 
@@ -401,6 +488,9 @@ $('ics').onclick = async () => {
 document.addEventListener('touchstart', () => {}, { passive: true }); // iOS: activa :active al tocar
 document.addEventListener('visibilitychange', () => { if (document.hidden) editMode = false; render(); });
 let shown = dayKey(new Date());
+setInterval(() => {
+  for (const b of document.querySelectorAll('.pill[data-start]')) b.textContent = fmt(Date.now() - b.dataset.start);
+}, 1000);
 setInterval(() => { const k = dayKey(new Date()); if (k !== shown) { shown = k; render(); } }, 30000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 save();
